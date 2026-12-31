@@ -42,14 +42,19 @@ export default defineContentScript({
     const pageOrigin = location.origin;
     const reply = (data: unknown) => window.postMessage(data, pageOrigin);
 
-    // Segnala la presenza dell'estensione solo alle pagine che possono essere la web app
-    // (host locali o quello già configurato): un sito qualsiasi su vercel.app non la vede.
-    void getSettings().then((s) => {
-      const configured = normalizeOrigin(s.apiUrl);
-      if (LOCAL_ORIGINS.includes(pageOrigin) || configured === pageOrigin || !s.apiToken) {
+    // Marcatore sul DOM solo per gli host locali, per quello già configurato o se l'estensione non è ancora collegata.
+    // Le altre pagine su vercel.app possono comunque rilevarla con un ping, che espone solo il numero di versione:
+    // serve per collegare un host nuovo (es. dalla web app locale a quella di produzione).
+    const mark = async () => {
+      const s = await getSettings();
+      if (LOCAL_ORIGINS.includes(pageOrigin) || normalizeOrigin(s.apiUrl) === pageOrigin || !s.apiToken) {
         document.documentElement.dataset.rdlExtension = chrome.runtime.getManifest().version;
       }
-    });
+    };
+    void mark();
+    // React può riscrivere gli attributi di <html> durante l'idratazione: rimetti il marcatore dopo il caricamento.
+    window.addEventListener('DOMContentLoaded', () => void mark());
+    window.addEventListener('load', () => setTimeout(() => void mark(), 500));
 
     window.addEventListener('message', async (ev) => {
       if (ev.source !== window || ev.origin !== pageOrigin) return;

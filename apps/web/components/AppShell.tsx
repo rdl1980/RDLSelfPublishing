@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { LogoutButton } from './LogoutButton';
 import { NavLinks } from './NavLinks';
 
-export function AppShell({ children, email }: { children: ReactNode; email: string | null }) {
+export function AppShell({ children, email, unreadAlerts = 0 }: { children: ReactNode; email: string | null; unreadAlerts?: number }) {
   return (
     <div className="flex flex-1">
       <aside className="w-56 shrink-0 border-r border-slate-200 bg-white p-4">
@@ -11,7 +11,7 @@ export function AppShell({ children, email }: { children: ReactNode; email: stri
           <Image src="/logo-96.png" alt="" width={32} height={32} className="rounded-md" priority />
           RDL Self Publishing
         </div>
-        <NavLinks />
+        <NavLinks unreadAlerts={unreadAlerts} />
         <div className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500">
           <div className="truncate">{email}</div>
           <LogoutButton />

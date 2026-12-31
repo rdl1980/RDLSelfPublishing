@@ -1,0 +1,28 @@
+name: Keep-alive Supabase
+
+# Il piano gratuito di Supabase mette in pausa il progetto dopo 7 giorni senza traffico.
+# Ogni due giorni questa azione chiama un'API della web app in produzione con un token fittizio:
+# la richiesta interroga il database (quindi conta come attività) e la risposta attesa è 401.
+# Un 503 significa che manca SUPABASE_SECRET_KEY su Vercel; qualunque altro esito fa fallire il job.
+
+on:
+  schedule:
+    - cron: '23 6 */2 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chiamata all'API in produzione
+        env:
+          WEB_URL: https://rdl-self-publishing-rdl1980s-projects.vercel.app
+        run: |
+          code=$(curl -sS -o /tmp/body.txt -w '%{http_code}' --max-time 30 \
+            -H 'authorization: Bearer rdl_keepalive_non_valido' "$WEB_URL/api/ext/me") || code=000
+          echo "HTTP $code: $(head -c 300 /tmp/body.txt)"
+          case "$code" in
+            401) echo "Database raggiunto, token rifiutato come previsto." ;;
+            503) echo "::error::La web app non ha SUPABASE_SECRET_KEY: aggiungila in Vercel → Settings → Environment Variables."; exit 1 ;;
+            *) echo "::error::Risposta inattesa dalla web app."; exit 1 ;;
+          esac

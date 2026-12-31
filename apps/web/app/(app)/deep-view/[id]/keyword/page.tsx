@@ -7,6 +7,7 @@ import {
 } from '@/components/deep-view/CompetitorKeywordsTable';
 import { JobWatcher } from '@/components/jobs/JobWatcher';
 import { PageTitle } from '@/components/ui';
+import { loadReverseResults } from '@/lib/db/reverse-results';
 import { createClient } from '@/lib/supabase/server';
 
 /** Keyword dei concorrenti: aggregato dei Reverse ASIN in massa lanciati da un Deep View. */
@@ -31,17 +32,12 @@ export default async function CompetitorKeywordsPage({
   const keyword = (dv.keyword as unknown as { text: string } | null)?.text ?? '';
   const runIds = (runs ?? []).map((r) => r.id);
 
-  const { data: results } = runIds.length
-    ? await supabase
-        .from('reverse_asin_results')
-        .select('run_id, keyword, asin, found, page, position, organic_position, total_results_est')
-        .in('run_id', runIds)
-    : { data: [] };
+  const results = await loadReverseResults(supabase, runIds);
 
   // Aggregazione per keyword: quanti libri si posizionano, posizione media, migliore
   const byKw = new Map<string, CompetitorKeywordRow>();
   const asinsAll = new Set<string>();
-  for (const r of results ?? []) {
+  for (const r of results) {
     const row = byKw.get(r.keyword) ?? {
       keyword: r.keyword,
       checked: 0,

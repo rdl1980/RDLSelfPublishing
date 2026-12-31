@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import { NicheSummaryCard } from '@/components/deep-view/NicheSummaryCard';
 import { ReportToolbar } from '@/components/report/ReportToolbar';
 import { loadDeepViewRows } from '@/lib/db/jobs';
+import { loadReverseResults } from '@/lib/db/reverse-results';
 import { anchorsFromSettings, parseProfileSettings } from '@/lib/settings';
 import { createClient, getUser } from '@/lib/supabase/server';
 
@@ -73,15 +74,9 @@ export default async function DeepViewReport({ params }: PageProps<'/report/deep
     .select('id')
     .eq('deep_view_id', id);
   const runIds = (runs ?? []).map((r) => r.id);
-  const { data: results } = runIds.length
-    ? await supabase
-        .from('reverse_asin_results')
-        .select('keyword, asin, found, page, position')
-        .in('run_id', runIds)
-        .eq('found', true)
-    : { data: [] };
+  const results = (await loadReverseResults(supabase, runIds)).filter((r) => r.found);
   const kwAgg = new Map<string, { found: number; best: number | null }>();
-  for (const r of results ?? []) {
+  for (const r of results) {
     const abs = r.page && r.position ? (r.page - 1) * 48 + r.position : null;
     const cur = kwAgg.get(r.keyword) ?? { found: 0, best: null };
     cur.found++;

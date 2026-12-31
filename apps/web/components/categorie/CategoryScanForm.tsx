@@ -41,7 +41,7 @@ export function CategoryScanForm() {
         params: { categoryId: parsed.id, store, kind, pages, enrich, maxAsins: pages * 50 },
       }),
     });
-    const j = (await r.json()) as { scanId?: string; error?: string };
+    const j = (await r.json().catch(() => ({ error: `Errore del server (HTTP ${r.status})` }))) as { scanId?: string; error?: string };
     setBusy(false);
     if (!r.ok || !j.scanId) return setError(j.error ?? 'Errore');
     router.push(`/categorie/${j.scanId}`);

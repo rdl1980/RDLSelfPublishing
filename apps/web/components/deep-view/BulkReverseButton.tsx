@@ -26,7 +26,7 @@ export function BulkReverseButton({
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ topN, pages }),
     });
-    const j = (await r.json()) as {
+    const j = (await r.json().catch(() => ({ error: `Errore del server (HTTP ${r.status})` }))) as {
       error?: string;
       keywords?: number;
       asins?: number;

@@ -2,7 +2,7 @@ import { sharedCandidatePool } from '@rdl/core';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createJob, loadDeepViewRows } from '@/lib/db/jobs';
-import { adminClient } from '@/lib/supabase/admin';
+import { ADMIN_MISSING_MESSAGE, adminClient, adminConfigured } from '@/lib/supabase/admin';
 import { getUser } from '@/lib/supabase/server';
 
 const Body = z.object({
@@ -19,6 +19,8 @@ const Body = z.object({
 export async function POST(req: Request, ctx: RouteContext<'/api/deep-view/[id]/reverse-bulk'>) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: 'Non autenticato' }, { status: 401 });
+  if (!adminConfigured())
+    return NextResponse.json({ error: ADMIN_MISSING_MESSAGE }, { status: 503 });
   const { id } = await ctx.params;
   const parsed = Body.safeParse((await req.json().catch(() => ({}))) ?? {});
   if (!parsed.success) return NextResponse.json({ error: 'Payload non valido' }, { status: 400 });

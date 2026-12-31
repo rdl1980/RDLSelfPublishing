@@ -1,28 +1,42 @@
 name: Keep-alive Supabase
 
 # Il piano gratuito di Supabase mette in pausa il progetto dopo 7 giorni senza traffico.
-# Ogni due giorni questa azione chiama un'API della web app in produzione con un token fittizio:
-# la richiesta interroga il database (quindi conta come attività) e la risposta attesa è 401.
-# Un 503 significa che manca SUPABASE_SECRET_KEY su Vercel; qualunque altro esito fa fallire il job.
+# Ogni due giorni questa azione interroga direttamente l'API REST del progetto con la chiave
+# pubblicabile (pensata per stare nel browser: con la RLS attiva non espone dati): basta a contare
+# come attività. Poi, senza far fallire il job, controlla anche la web app in produzione.
 
 on:
   schedule:
     - cron: '23 6 */2 * *'
   workflow_dispatch:
 
+env:
+  SUPABASE_URL: https://qxqqlvzrkzxgvkszemme.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_KuBuxJgq4TSdxCiNbeyxXQ_d9tTXPso
+  WEB_URL: https://rdl-self-publishing-rdl1980s-projects.vercel.app
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Chiamata all'API in produzione
-        env:
-          WEB_URL: https://rdl-self-publishing-rdl1980s-projects.vercel.app
+      - name: Interrogazione del database (tiene attivo il progetto)
         run: |
-          code=$(curl -sS -o /tmp/body.txt -w '%{http_code}' --max-time 30 \
-            -H 'authorization: Bearer rdl_keepalive_non_valido' "$WEB_URL/api/ext/me") || code=000
-          echo "HTTP $code: $(head -c 300 /tmp/body.txt)"
+          code=$(curl -sS -o /tmp/db.txt -w '%{http_code}' --max-time 30 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1") || code=000
+          echo "Supabase REST: HTTP $code $(head -c 200 /tmp/db.txt)"
           case "$code" in
-            401) echo "Database raggiunto, token rifiutato come previsto." ;;
-            503) echo "::error::La web app non ha SUPABASE_SECRET_KEY: aggiungila in Vercel → Settings → Environment Variables."; exit 1 ;;
-            *) echo "::error::Risposta inattesa dalla web app."; exit 1 ;;
+            200) echo "Database raggiunto: il progetto resta attivo." ;;
+            *) echo "::error::Il database non ha risposto 200: il progetto Supabase potrebbe essere in pausa (riattivalo dalla dashboard)."; exit 1 ;;
+          esac
+      - name: Controllo della web app in produzione (solo avviso)
+        run: |
+          code=$(curl -sS -o /tmp/web.txt -w '%{http_code}' --max-time 30 \
+            -H 'authorization: Bearer rdl_keepalive_non_valido' "$WEB_URL/api/ext/me") || code=000
+          echo "Web app: HTTP $code $(head -c 200 /tmp/web.txt)"
+          case "$code" in
+            401) echo "Web app e chiave segreta a posto." ;;
+            503) echo "::warning::La web app non ha SUPABASE_SECRET_KEY su Vercel." ;;
+            404) echo "::warning::Nessun deployment su Vercel a questo URL: il progetto Vercel va ricreato o l'URL aggiornato in questo file." ;;
+            *) echo "::warning::Risposta inattesa dalla web app (HTTP $code)." ;;
           esac
